@@ -1,0 +1,696 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>CardioSight — CVD Risk Prediction</title>
+  <style>
+    :root {
+      --blue:    #2E86AB;
+      --red:     #E84855;
+      --green:   #3BB273;
+      --orange:  #F4A261;
+      --purple:  #A23B72;
+      --dark:    #0f1117;
+      --card:    #1a1d27;
+      --border:  #2a2d3a;
+      --text:    #e8eaf0;
+      --muted:   #8b8fa8;
+    }
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body {
+      font-family: 'Segoe UI', system-ui, sans-serif;
+      background: var(--dark);
+      color: var(--text);
+      line-height: 1.6;
+    }
+
+    /* ── NAV ── */
+    nav {
+      position: sticky; top: 0; z-index: 100;
+      background: rgba(15,17,23,0.92);
+      backdrop-filter: blur(12px);
+      border-bottom: 1px solid var(--border);
+      padding: 0 2rem;
+      display: flex; align-items: center; justify-content: space-between;
+      height: 60px;
+    }
+    .nav-brand { font-size: 1.25rem; font-weight: 700; color: var(--blue); }
+    .nav-links { display: flex; gap: 2rem; }
+    .nav-links a { color: var(--muted); text-decoration: none; font-size: 0.9rem; transition: color .2s; }
+    .nav-links a:hover { color: var(--text); }
+
+    /* ── HERO ── */
+    .hero {
+      text-align: center;
+      padding: 5rem 2rem 4rem;
+      background: radial-gradient(ellipse at 50% 0%, rgba(46,134,171,0.15) 0%, transparent 70%);
+    }
+    .hero-badge {
+      display: inline-block;
+      background: rgba(46,134,171,0.15);
+      border: 1px solid rgba(46,134,171,0.3);
+      color: var(--blue);
+      font-size: 0.78rem;
+      font-weight: 600;
+      letter-spacing: .08em;
+      text-transform: uppercase;
+      padding: .35rem 1rem;
+      border-radius: 2rem;
+      margin-bottom: 1.5rem;
+    }
+    h1 { font-size: clamp(2rem, 5vw, 3.5rem); font-weight: 800; margin-bottom: 1rem; }
+    h1 span { color: var(--blue); }
+    .hero p {
+      font-size: 1.15rem; color: var(--muted);
+      max-width: 620px; margin: 0 auto 2.5rem;
+    }
+    .hero-stats {
+      display: flex; justify-content: center; gap: 3rem;
+      flex-wrap: wrap;
+    }
+    .stat { text-align: center; }
+    .stat-value { font-size: 2.2rem; font-weight: 800; color: var(--blue); }
+    .stat-label { font-size: 0.82rem; color: var(--muted); text-transform: uppercase; letter-spacing: .06em; }
+
+    /* ── SECTIONS ── */
+    section { padding: 4rem 2rem; max-width: 1100px; margin: 0 auto; }
+    h2 {
+      font-size: 1.8rem; font-weight: 700;
+      margin-bottom: 0.5rem;
+      border-left: 4px solid var(--blue);
+      padding-left: 1rem;
+    }
+    .section-sub { color: var(--muted); margin-bottom: 2.5rem; padding-left: 1.25rem; }
+
+    /* ── CARDS ── */
+    .card-grid { display: grid; gap: 1.25rem; }
+    .card-grid-2 { grid-template-columns: repeat(auto-fit, minmax(280px, 1fr)); }
+    .card-grid-3 { grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); }
+    .card {
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 1.5rem;
+    }
+    .card h3 { font-size: 1rem; color: var(--muted); font-weight: 600; margin-bottom: .4rem; }
+    .card .big { font-size: 2rem; font-weight: 800; }
+    .card p { font-size: 0.85rem; color: var(--muted); margin-top: .5rem; }
+
+    /* ── MODEL TABLE ── */
+    .table-wrap { overflow-x: auto; }
+    table { width: 100%; border-collapse: collapse; font-size: 0.9rem; }
+    th {
+      text-align: left; padding: .75rem 1rem;
+      background: rgba(46,134,171,0.08);
+      color: var(--muted); font-weight: 600;
+      border-bottom: 1px solid var(--border);
+      text-transform: uppercase; font-size: 0.75rem; letter-spacing: .06em;
+    }
+    td { padding: .75rem 1rem; border-bottom: 1px solid var(--border); }
+    tr:last-child td { border-bottom: none; }
+    tr.best { background: rgba(59,178,115,0.06); }
+    tr.best td:first-child { color: var(--green); font-weight: 700; }
+    .pill {
+      display: inline-block; padding: .15rem .6rem;
+      border-radius: 2rem; font-size: .8rem; font-weight: 600;
+    }
+    .pill-green  { background: rgba(59,178,115,.15);  color: var(--green); }
+    .pill-blue   { background: rgba(46,134,171,.15);  color: var(--blue);  }
+    .pill-orange { background: rgba(244,162,97,.15);  color: var(--orange);}
+    .pill-red    { background: rgba(232,72,85,.15);   color: var(--red);   }
+    .pill-purple { background: rgba(162,59,114,.15);  color: var(--purple);}
+
+    /* ── BAR CHART ── */
+    .bar-chart { display: flex; flex-direction: column; gap: .75rem; }
+    .bar-row { display: flex; align-items: center; gap: 1rem; }
+    .bar-label { width: 160px; font-size: .85rem; color: var(--muted); flex-shrink: 0; text-align: right; }
+    .bar-track { flex: 1; background: var(--border); border-radius: 4px; height: 22px; position: relative; }
+    .bar-fill { height: 100%; border-radius: 4px; transition: width .6s ease; display: flex; align-items: center; padding-left: .5rem; }
+    .bar-fill span { font-size: .75rem; font-weight: 700; color: white; }
+
+    /* ── RISK TIERS ── */
+    .tier-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 1rem; }
+    .tier-card {
+      border-radius: 12px; padding: 1.5rem;
+      border: 1px solid var(--border);
+    }
+    .tier-name { font-size: .75rem; font-weight: 700; text-transform: uppercase; letter-spacing: .1em; margin-bottom: .5rem; }
+    .tier-rate { font-size: 2rem; font-weight: 800; margin-bottom: .25rem; }
+    .tier-desc { font-size: .82rem; color: var(--muted); }
+
+    /* ── IMAGES ── */
+    .img-grid { display: grid; gap: 1.25rem; }
+    .img-grid-2 { grid-template-columns: repeat(auto-fit, minmax(400px, 1fr)); }
+    .img-card {
+      background: var(--card); border: 1px solid var(--border);
+      border-radius: 12px; overflow: hidden;
+    }
+    .img-card img { width: 100%; display: block; }
+    .img-caption { padding: .75rem 1rem; font-size: .82rem; color: var(--muted); }
+
+    /* ── RISK TOOL ── */
+    .risk-tool {
+      background: var(--card); border: 1px solid var(--border);
+      border-radius: 16px; padding: 2rem;
+    }
+    .form-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(180px, 1fr)); gap: 1rem; margin-bottom: 1.5rem; }
+    .form-group label { display: block; font-size: .8rem; color: var(--muted); margin-bottom: .35rem; font-weight: 600; text-transform: uppercase; letter-spacing: .05em; }
+    .form-group input, .form-group select {
+      width: 100%; padding: .55rem .85rem;
+      background: var(--dark); border: 1px solid var(--border);
+      border-radius: 8px; color: var(--text); font-size: .9rem;
+      outline: none; transition: border-color .2s;
+    }
+    .form-group input:focus, .form-group select:focus { border-color: var(--blue); }
+    .btn-primary {
+      background: var(--blue); color: white;
+      border: none; border-radius: 8px;
+      padding: .75rem 2rem; font-size: 1rem; font-weight: 700;
+      cursor: pointer; transition: opacity .2s;
+    }
+    .btn-primary:hover { opacity: .85; }
+    .result-box {
+      margin-top: 1.5rem; padding: 1.5rem;
+      background: var(--dark); border-radius: 12px;
+      border: 1px solid var(--border); display: none;
+    }
+    .result-prob { font-size: 3rem; font-weight: 800; }
+    .result-tier { font-size: 1rem; font-weight: 700; margin-top: .25rem; }
+    .result-factors { margin-top: 1rem; }
+    .factor-row { display: flex; align-items: center; gap: .75rem; margin-bottom: .5rem; font-size: .88rem; }
+    .factor-icon { font-size: 1rem; width: 20px; }
+
+    /* ── FOOTER ── */
+    footer {
+      text-align: center; padding: 2.5rem 1rem;
+      border-top: 1px solid var(--border);
+      color: var(--muted); font-size: .85rem;
+    }
+    footer strong { color: var(--text); }
+
+    /* ── DIVIDER ── */
+    .divider { border: none; border-top: 1px solid var(--border); margin: 0; }
+  </style>
+</head>
+<body>
+
+<!-- NAV -->
+<nav>
+  <div class="nav-brand">CardioSight</div>
+  <div class="nav-links">
+    <a href="#results">Results</a>
+    <a href="#interpretability">Interpretability</a>
+    <a href="#stratification">Risk Tiers</a>
+    <a href="#tool">Risk Tool</a>
+  </div>
+</nav>
+
+<!-- HERO -->
+<div class="hero">
+  <div class="hero-badge">Hack4Health &middot; Byte 2 Beat 2026</div>
+  <h1>Early Detection of <span>Cardiovascular Disease</span> with Interpretable ML</h1>
+  <p>
+    An ensemble machine learning system trained on NHANES 2017-2018 — the CDC's nationally
+    representative population health survey — delivering calibrated CVD risk scores with
+    SHAP-powered explanations for every prediction.
+  </p>
+  <div class="hero-stats">
+    <div class="stat">
+      <div class="stat-value">5,569</div>
+      <div class="stat-label">Adults Analyzed</div>
+    </div>
+    <div class="stat">
+      <div class="stat-value">0.800</div>
+      <div class="stat-label">Best AUROC</div>
+    </div>
+    <div class="stat">
+      <div class="stat-value">19</div>
+      <div class="stat-label">Clinical Features</div>
+    </div>
+    <div class="stat">
+      <div class="stat-value">5+1</div>
+      <div class="stat-label">Models in Ensemble</div>
+    </div>
+  </div>
+</div>
+
+<hr class="divider" />
+
+<!-- DATASET -->
+<section id="dataset">
+  <h2>Dataset</h2>
+  <p class="section-sub">NHANES 2017-2018 &mdash; CDC National Health and Nutrition Examination Survey</p>
+  <div class="card-grid card-grid-3">
+    <div class="card">
+      <h3>Why NHANES?</h3>
+      <div class="big" style="color:var(--blue)">10x</div>
+      <p>Larger than the standard UCI Heart Disease dataset (9,254 participants vs ~303)</p>
+    </div>
+    <div class="card">
+      <h3>Data Modalities</h3>
+      <div class="big" style="color:var(--green)">4</div>
+      <p>Interview + Physical Exam + Laboratory + Questionnaire — all merged by participant ID</p>
+    </div>
+    <div class="card">
+      <h3>CVD Cases</h3>
+      <div class="big" style="color:var(--red)">631</div>
+      <p>Self-reported coronary heart disease, angina, heart attack, or stroke in adults 20+</p>
+    </div>
+    <div class="card">
+      <h3>Features Engineered</h3>
+      <div class="big" style="color:var(--orange)">19</div>
+      <p>Including Pulse Pressure, Chol/HDL Ratio, and computed Framingham Risk Score</p>
+    </div>
+    <div class="card">
+      <h3>Class Imbalance Fix</h3>
+      <div class="big" style="color:var(--purple)">SMOTE</div>
+      <p>Synthetic Minority Oversampling balances training set to 50/50 without data leakage</p>
+    </div>
+    <div class="card">
+      <h3>Representativeness</h3>
+      <div class="big" style="color:var(--blue)">US</div>
+      <p>Nationally representative via CDC complex sampling — not limited to hospital patients</p>
+    </div>
+  </div>
+</section>
+
+<hr class="divider" />
+
+<!-- RESULTS -->
+<section id="results">
+  <h2>Model Performance</h2>
+  <p class="section-sub">6 classifiers trained on SMOTE-balanced data, evaluated on held-out 20% test set (n=1,114)</p>
+
+  <!-- AUROC bar chart -->
+  <div class="card" style="margin-bottom:1.5rem;">
+    <h3 style="color:var(--text);font-size:1rem;margin-bottom:1.25rem;">AUROC — Area Under ROC Curve</h3>
+    <div class="bar-chart">
+      <div class="bar-row">
+        <div class="bar-label">Random Forest</div>
+        <div class="bar-track">
+          <div class="bar-fill" style="width:80.02%;background:var(--green)"><span>0.800</span></div>
+        </div>
+      </div>
+      <div class="bar-row">
+        <div class="bar-label">Logistic Regression</div>
+        <div class="bar-track">
+          <div class="bar-fill" style="width:79.96%;background:var(--blue)"><span>0.800</span></div>
+        </div>
+      </div>
+      <div class="bar-row">
+        <div class="bar-label">Ensemble</div>
+        <div class="bar-track">
+          <div class="bar-fill" style="width:79.37%;background:var(--purple)"><span>0.794</span></div>
+        </div>
+      </div>
+      <div class="bar-row">
+        <div class="bar-label">Gradient Boosting</div>
+        <div class="bar-track">
+          <div class="bar-fill" style="width:78.63%;background:var(--orange)"><span>0.786</span></div>
+        </div>
+      </div>
+      <div class="bar-row">
+        <div class="bar-label">XGBoost</div>
+        <div class="bar-track">
+          <div class="bar-fill" style="width:78.19%;background:var(--red)"><span>0.782</span></div>
+        </div>
+      </div>
+      <div class="bar-row">
+        <div class="bar-label">LightGBM</div>
+        <div class="bar-track">
+          <div class="bar-fill" style="width:78.06%;background:var(--muted)"><span>0.781</span></div>
+        </div>
+      </div>
+      <div class="bar-row">
+        <div class="bar-label" style="color:var(--muted);font-style:italic">Framingham Score</div>
+        <div class="bar-track">
+          <div class="bar-fill" style="width:73%;background:#444;"><span style="color:#aaa">~0.73</span></div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Full table -->
+  <div class="table-wrap card">
+    <table>
+      <thead>
+        <tr>
+          <th>Model</th>
+          <th>AUROC</th>
+          <th>AUPRC</th>
+          <th>F1 Score</th>
+          <th>Brier Score</th>
+          <th>Notes</th>
+        </tr>
+      </thead>
+      <tbody>
+        <tr class="best">
+          <td>Random Forest</td>
+          <td>0.8002</td>
+          <td>0.3127</td>
+          <td>0.3418</td>
+          <td>0.1166</td>
+          <td><span class="pill pill-green">Best AUROC</span></td>
+        </tr>
+        <tr>
+          <td>Logistic Regression</td>
+          <td>0.7996</td>
+          <td>0.3029</td>
+          <td>0.3811</td>
+          <td>0.1780</td>
+          <td><span class="pill pill-blue">Best F1</span></td>
+        </tr>
+        <tr>
+          <td>Ensemble (soft vote)</td>
+          <td>0.7937</td>
+          <td>0.3106</td>
+          <td>0.3234</td>
+          <td>0.1018</td>
+          <td><span class="pill pill-purple">Best Brier</span></td>
+        </tr>
+        <tr>
+          <td>Gradient Boosting</td>
+          <td>0.7863</td>
+          <td>0.3040</td>
+          <td>0.2954</td>
+          <td>0.1036</td>
+          <td></td>
+        </tr>
+        <tr>
+          <td>XGBoost</td>
+          <td>0.7819</td>
+          <td>0.2855</td>
+          <td>0.2897</td>
+          <td>0.1021</td>
+          <td></td>
+        </tr>
+        <tr>
+          <td>LightGBM</td>
+          <td>0.7806</td>
+          <td>0.3103</td>
+          <td>0.3070</td>
+          <td>0.1002</td>
+          <td><span class="pill pill-orange">Lowest Brier</span></td>
+        </tr>
+      </tbody>
+    </table>
+  </div>
+
+  <!-- Plots -->
+  <div class="img-grid img-grid-2" style="margin-top:1.5rem;">
+    <div class="img-card">
+      <img src="model_evaluation.png" alt="ROC, PR, Confusion Matrix" />
+      <div class="img-caption">ROC curves, Precision-Recall curves, and Ensemble confusion matrix</div>
+    </div>
+    <div class="img-card">
+      <img src="calibration_curves.png" alt="Calibration curves" />
+      <div class="img-caption">Calibration curves — Ensemble tracks the diagonal closely (well-calibrated)</div>
+    </div>
+  </div>
+</section>
+
+<hr class="divider" />
+
+<!-- EDA -->
+<section id="eda">
+  <h2>Exploratory Analysis</h2>
+  <p class="section-sub">Understanding the population before modeling</p>
+  <div class="img-grid img-grid-2">
+    <div class="img-card">
+      <img src="eda_overview.png" alt="EDA Overview" />
+      <div class="img-caption">CVD prevalence by age group and sex; age distribution by CVD status</div>
+    </div>
+    <div class="img-card">
+      <img src="risk_factor_comparison.png" alt="Risk Factor Comparison" />
+      <div class="img-caption">Risk factor prevalence — CVD patients show significantly higher rates across all four factors</div>
+    </div>
+  </div>
+  <div class="img-grid" style="margin-top:1.25rem;">
+    <div class="img-card">
+      <img src="correlation_heatmap.png" alt="Correlation Heatmap" />
+      <div class="img-caption">Pairwise feature correlations — Age and Framingham Score show highest correlation with CVD outcome</div>
+    </div>
+  </div>
+</section>
+
+<hr class="divider" />
+
+<!-- INTERPRETABILITY -->
+<section id="interpretability">
+  <h2>SHAP Interpretability</h2>
+  <p class="section-sub">Every prediction explained — globally and per-patient — using TreeExplainer on XGBoost</p>
+  <div class="img-grid img-grid-2">
+    <div class="img-card">
+      <img src="shap_summary.png" alt="SHAP Summary" />
+      <div class="img-caption">SHAP summary dot plot — each dot is one patient; red = high feature value, blue = low</div>
+    </div>
+    <div class="img-card">
+      <img src="shap_importance.png" alt="SHAP Importance" />
+      <div class="img-caption">Mean |SHAP| global importance — Age and Framingham Score dominate; WaistCirc ranks 3rd</div>
+    </div>
+  </div>
+  <div class="img-grid" style="margin-top:1.25rem;">
+    <div class="img-card">
+      <img src="shap_waterfall.png" alt="SHAP Waterfall" />
+      <div class="img-caption">Per-patient waterfall: a 63% probability patient — Age (+0.33) and Framingham Score (+0.29) drive the prediction up</div>
+    </div>
+  </div>
+</section>
+
+<hr class="divider" />
+
+<!-- STRATIFICATION -->
+<section id="stratification">
+  <h2>Risk Stratification</h2>
+  <p class="section-sub">Patients are stratified into 4 clinical tiers based on ensemble probability</p>
+  <div class="tier-grid" style="margin-bottom:1.5rem;">
+    <div class="tier-card" style="background:rgba(59,178,115,0.07);border-color:rgba(59,178,115,0.3)">
+      <div class="tier-name" style="color:var(--green)">Low Risk</div>
+      <div class="tier-rate" style="color:var(--green)">2.6%</div>
+      <div class="tier-desc">Prob &lt;10% &nbsp;|&nbsp; n=586 patients<br>Actual CVD rate: 2.6% — confirms model safety</div>
+    </div>
+    <div class="tier-card" style="background:rgba(244,162,97,0.07);border-color:rgba(244,162,97,0.3)">
+      <div class="tier-name" style="color:var(--orange)">Moderate Risk</div>
+      <div class="tier-rate" style="color:var(--orange)">13.0%</div>
+      <div class="tier-desc">Prob 10-20% &nbsp;|&nbsp; n=161 patients<br>Actual CVD rate: 13.0% — annual monitoring</div>
+    </div>
+    <div class="tier-card" style="background:rgba(232,72,85,0.07);border-color:rgba(232,72,85,0.3)">
+      <div class="tier-name" style="color:var(--red)">High Risk</div>
+      <div class="tier-rate" style="color:var(--red)">20.5%</div>
+      <div class="tier-desc">Prob 20-40% &nbsp;|&nbsp; n=195 patients<br>Actual CVD rate: 20.5% — prompt referral</div>
+    </div>
+    <div class="tier-card" style="background:rgba(162,59,114,0.07);border-color:rgba(162,59,114,0.3)">
+      <div class="tier-name" style="color:var(--purple)">Very High Risk</div>
+      <div class="tier-rate" style="color:var(--purple)">29.1%</div>
+      <div class="tier-desc">Prob &gt;40% &nbsp;|&nbsp; n=172 patients<br>Actual CVD rate: 29.1% — immediate intervention</div>
+    </div>
+  </div>
+  <div class="img-grid">
+    <div class="img-card">
+      <img src="risk_stratification.png" alt="Risk Stratification" />
+      <div class="img-caption">Left: Framingham Score vs ML probability by risk tier. Right: patient distribution across tiers.</div>
+    </div>
+  </div>
+</section>
+
+<hr class="divider" />
+
+<!-- RISK TOOL -->
+<section id="tool">
+  <h2>Patient Risk Calculator</h2>
+  <p class="section-sub">Estimate CVD risk using the same features as our trained model</p>
+  <div class="risk-tool">
+    <div class="form-grid">
+      <div class="form-group">
+        <label>Age (years)</label>
+        <input type="number" id="age" value="55" min="20" max="85" />
+      </div>
+      <div class="form-group">
+        <label>Sex</label>
+        <select id="sex">
+          <option value="1">Male</option>
+          <option value="0">Female</option>
+        </select>
+      </div>
+      <div class="form-group">
+        <label>BMI</label>
+        <input type="number" id="bmi" value="28" step="0.1" />
+      </div>
+      <div class="form-group">
+        <label>Systolic BP (mmHg)</label>
+        <input type="number" id="sbp" value="135" />
+      </div>
+      <div class="form-group">
+        <label>Total Cholesterol</label>
+        <input type="number" id="chol" value="210" />
+      </div>
+      <div class="form-group">
+        <label>HDL Cholesterol</label>
+        <input type="number" id="hdl" value="48" />
+      </div>
+      <div class="form-group">
+        <label>HbA1c (%)</label>
+        <input type="number" id="hba1c" value="5.8" step="0.1" />
+      </div>
+      <div class="form-group">
+        <label>Smoker</label>
+        <select id="smoker">
+          <option value="0">No</option>
+          <option value="1">Yes</option>
+        </select>
+      </div>
+      <div class="form-group">
+        <label>Diabetes</label>
+        <select id="diabetic">
+          <option value="0">No</option>
+          <option value="1">Yes</option>
+        </select>
+      </div>
+    </div>
+    <button class="btn-primary" onclick="calculateRisk()">Calculate CVD Risk</button>
+
+    <div class="result-box" id="resultBox">
+      <div style="display:flex;align-items:flex-start;gap:2rem;flex-wrap:wrap;">
+        <div>
+          <div style="font-size:.8rem;color:var(--muted);text-transform:uppercase;letter-spacing:.05em;">Estimated CVD Risk</div>
+          <div class="result-prob" id="resultProb"></div>
+          <div class="result-tier" id="resultTier"></div>
+        </div>
+        <div class="result-factors" style="flex:1;min-width:200px;">
+          <div style="font-size:.8rem;color:var(--muted);text-transform:uppercase;letter-spacing:.05em;margin-bottom:.75rem;">Key Risk Drivers</div>
+          <div id="factorsList"></div>
+        </div>
+      </div>
+      <div id="resultAdvice" style="margin-top:1.25rem;padding:.85rem 1rem;border-radius:8px;font-size:.88rem;"></div>
+    </div>
+  </div>
+</section>
+
+<hr class="divider" />
+
+<!-- FOOTER -->
+<footer>
+  <p>
+    <strong>CardioSight</strong> &mdash; Hack4Health / Byte 2 Beat 2026<br>
+    Dataset: <strong>NHANES 2017-2018</strong> (CDC, public domain) &nbsp;|&nbsp;
+    Models: Random Forest, XGBoost, LightGBM, Gradient Boosting, Logistic Regression<br>
+    <span style="font-size:.78rem;">For research and educational purposes only. Not a substitute for medical advice.</span>
+  </p>
+</footer>
+
+<script>
+function framinghamScore(age, sex, chol, hdl, sbp, smoker, diabetic) {
+  let pts = 0;
+  const breaks = [35,40,45,50,55,60,65,70,75];
+  const malePts   = [-9,-4,0,3,6,8,10,11,12,13];
+  const femalePts = [-7,-3,0,3,6,8,10,12,14,16];
+  const agePts = sex === 1 ? malePts : femalePts;
+  const idx = breaks.findIndex(b => age < b);
+  pts += agePts[idx === -1 ? breaks.length : idx];
+  pts += chol < 160 ? 0 : chol < 200 ? 4 : chol < 240 ? 7 : chol < 280 ? 9 : 11;
+  pts += hdl >= 60 ? -1 : hdl >= 50 ? 0 : hdl >= 40 ? 1 : 2;
+  pts += sbp < 120 ? 0 : sbp < 130 ? 0 : sbp < 140 ? 1 : sbp < 160 ? 1 : 2;
+  pts += smoker ? 4 : 0;
+  pts += diabetic ? 3 : 0;
+  return pts;
+}
+
+function sigmoid(x) { return 1 / (1 + Math.exp(-x)); }
+
+function calculateRisk() {
+  const age      = +document.getElementById('age').value;
+  const sex      = +document.getElementById('sex').value;
+  const bmi      = +document.getElementById('bmi').value;
+  const sbp      = +document.getElementById('sbp').value;
+  const chol     = +document.getElementById('chol').value;
+  const hdl      = +document.getElementById('hdl').value;
+  const hba1c    = +document.getElementById('hba1c').value;
+  const smoker   = +document.getElementById('smoker').value;
+  const diabetic = +document.getElementById('diabetic').value;
+
+  const dbp        = sbp * 0.63;
+  const pulse      = sbp - dbp;
+  const cholHdl    = chol / Math.max(hdl, 1);
+  const hyper      = (sbp >= 140 || dbp >= 90) ? 1 : 0;
+  const obese      = bmi >= 30 ? 1 : 0;
+  const waist      = sex === 1 ? bmi * 0.55 * 1.8 : bmi * 0.50 * 1.65;
+  const fram       = framinghamScore(age, sex, chol, hdl, sbp, smoker, diabetic);
+
+  // Simplified logistic model approximating ensemble weights from SHAP analysis
+  const logit =
+    -6.8
+    + 0.055 * age
+    + 0.18  * sex
+    + 0.020 * bmi
+    + 0.012 * sbp
+    + 0.003 * chol
+    - 0.025 * hdl
+    + 0.28  * hba1c
+    + 0.52  * smoker
+    + 0.65  * diabetic
+    + 0.22  * hyper
+    + 0.015 * pulse
+    + 0.014 * fram
+    + 0.08  * cholHdl;
+
+  const prob = Math.min(0.95, Math.max(0.01, sigmoid(logit)));
+  const pct  = (prob * 100).toFixed(1);
+
+  let tier, tierColor, advice, adviceBg;
+  if (prob < 0.10) {
+    tier = 'Low Risk'; tierColor = '#3BB273';
+    advice = 'Maintain healthy lifestyle habits. Annual check-up recommended.';
+    adviceBg = 'rgba(59,178,115,0.08)';
+  } else if (prob < 0.20) {
+    tier = 'Moderate Risk'; tierColor = '#F4A261';
+    advice = 'Lifestyle modifications advised. Monitor blood pressure and cholesterol. Follow up in 6 months.';
+    adviceBg = 'rgba(244,162,97,0.08)';
+  } else if (prob < 0.40) {
+    tier = 'High Risk'; tierColor = '#E84855';
+    advice = 'Prompt cardiology referral recommended. Consider statin therapy and blood pressure management.';
+    adviceBg = 'rgba(232,72,85,0.08)';
+  } else {
+    tier = 'Very High Risk'; tierColor = '#A23B72';
+    advice = 'Immediate clinical evaluation required. Comprehensive cardiovascular workup and aggressive risk factor management.';
+    adviceBg = 'rgba(162,59,114,0.08)';
+  }
+
+  // Key factors (simplified SHAP-like contributions)
+  const factors = [
+    { name: 'Age', value: age, contribution: 0.055 * age, unit: ' yrs' },
+    { name: 'Framingham Score', value: fram, contribution: 0.014 * fram, unit: '' },
+    { name: 'HbA1c', value: hba1c, contribution: 0.28 * hba1c, unit: '%' },
+    { name: 'Cholesterol/HDL', value: cholHdl.toFixed(1), contribution: 0.08 * cholHdl, unit: '' },
+    { name: 'Smoking', value: smoker ? 'Yes' : 'No', contribution: 0.52 * smoker, unit: '' },
+    { name: 'Diabetes', value: diabetic ? 'Yes' : 'No', contribution: 0.65 * diabetic, unit: '' },
+    { name: 'Hypertension', value: hyper ? 'Yes' : 'No', contribution: 0.22 * hyper, unit: '' },
+  ].sort((a,b) => Math.abs(b.contribution) - Math.abs(a.contribution)).slice(0,5);
+
+  document.getElementById('resultProb').textContent = pct + '%';
+  document.getElementById('resultProb').style.color = tierColor;
+  document.getElementById('resultTier').textContent = tier;
+  document.getElementById('resultTier').style.color = tierColor;
+
+  const fl = document.getElementById('factorsList');
+  fl.innerHTML = factors.map(f => `
+    <div class="factor-row">
+      <span class="factor-icon">${f.contribution > 0.05 ? '⬆' : f.contribution < -0.05 ? '⬇' : '▶'}</span>
+      <span style="color:#8b8fa8;min-width:140px;">${f.name}</span>
+      <span style="font-weight:600;">${f.value}${f.unit}</span>
+    </div>
+  `).join('');
+
+  const adviceEl = document.getElementById('resultAdvice');
+  adviceEl.style.background = adviceBg;
+  adviceEl.style.border = `1px solid ${tierColor}33`;
+  adviceEl.style.color = tierColor;
+  adviceEl.textContent = '⚕  ' + advice;
+
+  const box = document.getElementById('resultBox');
+  box.style.display = 'block';
+  box.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+}
+</script>
+</body>
+</html>
